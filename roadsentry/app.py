@@ -1,4 +1,4 @@
-"""Web API. Runs on this computer only, unless you change the host."""
+"""Web API and pages. Runs on this computer only, unless you change the host."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from typing import Literal
 import cv2
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from . import config, evidence, pipeline, sample
@@ -30,6 +31,7 @@ from .rules import is_over, limit_for
 from .speed import MIN_MOVED_M, fastest_measurable_kmh
 
 log = logging.getLogger("roadsentry")
+STATIC = Path(__file__).parent / "static"
 SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 
 db = Database(config.DATA_DIR / "roadsentry.db")
@@ -364,6 +366,9 @@ def load_sample():
             )
         )
     return {"video": video, "site_ids": ids}
+
+
+app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
 
 
 def main() -> None:

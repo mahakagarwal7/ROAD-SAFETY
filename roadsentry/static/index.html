@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadSentry AI</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='white' stroke='%23C4122F' stroke-width='5'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="board">
+  <a class="name" href="#check">RoadSentry AI</a>
+  <nav aria-label="Main">
+    <a href="#check">Check a video</a>
+    <a href="#results">Results</a>
+  </nav>
+</header>
+
+<main>
+<section id="check" hidden>
+  <h1>Measure speeds in a roadside video</h1>
+  <p class="lead">Use a camera that does not move: CCTV, a toll plaza, or a phone on a tripod.</p>
+
+  <div class="start" id="start">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="video/*,.mkv">
+      <strong>Choose a video</strong>
+      <span>or drop it here. MP4, MOV, AVI, MKV or WebM.</span>
+    </label>
+    <div>
+      <p>No footage yet?</p>
+      <button type="button" class="quiet" id="sample">Use the sample clip</button>
+      <p class="small">Downloads a 35 MB public motorway clip, already calibrated.</p>
+    </div>
+  </div>
+  <p class="status" id="upload-status" role="status"></p>
+
+  <form id="setup" hidden>
+    <div class="place-pick">
+      <label>Camera place
+        <select id="site"></select>
+      </label>
+      <span class="small" id="site-note"></span>
+    </div>
+
+    <div class="calibrate">
+      <div>
+        <h2>Mark the road</h2>
+        <p id="mark-help">Drag the four points onto a rectangle of flat road whose sides you have measured. Lane edges work well. Speed is measured only inside it.</p>
+        <div class="frame"><img id="frame" alt="First picture of the video"><svg id="overlay"></svg></div>
+      </div>
+      <aside>
+        <h2>Seen from above</h2>
+        <p>Lane lines should be straight, parallel and evenly spaced. If not, move the points.</p>
+        <img id="top" alt="Marked road seen from above" hidden>
+        <p class="error" id="cal-error" role="alert"></p>
+        <p class="small" id="cal-note"></p>
+      </aside>
+    </div>
+
+    <fieldset id="new-place">
+      <legend>Measurements and place</legend>
+      <label>Width across the road, metres<input name="width_m" type="number" min="1" max="100" step="0.01" placeholder="As measured" required></label>
+      <label>Length along the road, metres<input name="length_m" type="number" min="1" max="500" step="0.01" placeholder="As measured" required></label>
+      <label>Speed limit, km/h<input name="limit_kmh" type="number" min="5" max="200" required></label>
+      <label>Bus and truck limit, km/h<input name="heavy_limit_kmh" type="number" min="5" max="200" placeholder="Same limit"></label>
+      <label>Legal direction
+        <select name="direction">
+          <option value="both">Both directions</option>
+          <option value="away">Away from the camera</option>
+          <option value="towards">Towards the camera</option>
+        </select></label>
+      <label>Place name<input name="name" maxlength="120" required></label>
+      <label>Road<input name="road" maxlength="120" placeholder="NH 16" required></label>
+      <label>Kilometre<input name="km" type="number" min="0" step="0.1" required></label>
+      <label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" placeholder="Optional"></label>
+      <label>Longitude<input name="lon" type="number" min="-180" max="180" step="any" placeholder="Optional"></label>
+    </fieldset>
+
+    <div class="go">
+      <label>Recording started at<input id="recorded" type="datetime-local" required></label>
+      <button type="submit">Measure speeds</button>
+      <p class="error" id="form-error" role="alert"></p>
+    </div>
+  </form>
+</section>
+
+<section id="results" hidden>
+  <div id="job-list"></div>
+  <div id="job"></div>
+</section>
+</main>
+
+<footer>Camera estimates for an officer to review. Not certified speed measurements. <a href="https://github.com/mahakagarwal7/ROAD-SAFETY">Source code</a> under AGPL-3.0.</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>
