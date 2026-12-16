@@ -18,6 +18,10 @@ ROAD = "Demo corridor (simulated)"
 LIMIT, HEAVY_LIMIT = 80.0, 60.0
 MINUTES = 15
 WEEK_START = datetime(2026, 12, 7)  # a Monday
+WEEKS = 2
+# In the second week a van works on km 30 to 35, the worst stretch in the first week.
+VAN = dict(km_from=30, started_at=datetime(2026, 12, 14), slows_by=6,
+           note="Simulated: one speed van on this stretch from Monday 14 December")
 # km, latitude, longitude, how far typical speed sits from the limit
 PLACES = [
     (2, 20.245, 85.760, -14), (7, 20.215, 85.705, -8), (12, 20.188, 85.655, -2),
@@ -37,17 +41,19 @@ def load(db: Database) -> None:
                 limit_kmh=LIMIT, heavy_limit_kmh=HEAVY_LIMIT, direction="both", points=json.dumps([]),
                 width_m=7, length_m=30, frame_width=1280, frame_height=720, simulated=1,
             )
-            for day in range(7):
+            for day in range(7 * WEEKS):
                 for hour in range(6, 24, 2):
                     evening = hour in (18, 20)
                     flow = {6: 35, 8: 75, 16: 70, 18: 80, 20: 45, 22: 18}.get(hour, 50)
-                    count = int(rng.poisson(flow * (1.15 if day in (3, 4) else 1.0)))
+                    count = int(rng.poisson(flow * (1.15 if day % 7 in (3, 4) else 1.0)))
                     start = WEEK_START + timedelta(days=day, hours=hour, minutes=20)
                     job = insert(
                         c, "jobs", site_id=site, recorded_at=start.isoformat(),
                         status="done", progress=1, duration_s=MINUTES * 60,
                     )
-                    shift = offset + (5 if evening else 0) + (3 if day in (3, 4) else 0)
+                    shift = offset + (5 if evening else 0) + (3 if day % 7 in (3, 4) else 0)
+                    if start >= VAN["started_at"] and km // 5 * 5 == VAN["km_from"]:
+                        shift -= VAN["slows_by"]
                     rows = []
                     for n in range(count):
                         label = str(rng.choice(MIX[0], p=MIX[1]))
@@ -60,8 +66,12 @@ def load(db: Database) -> None:
                     c.executemany(
                         "INSERT INTO passages (job_id, track_id, label, at, speed_kmh, peak_kmh,"
                         " margin_kmh, limit_kmh, over) VALUES (?,?,?,?,?,?,?,?,?)", rows)
+        c.execute("DELETE FROM actions WHERE simulated = 1")
+        insert(c, "actions", road=ROAD, km_from=VAN["km_from"],
+               started_at=VAN["started_at"].isoformat(), note=VAN["note"], simulated=1)
 
 
 def clear(db: Database) -> None:
     with db.connect() as c:
         c.execute("DELETE FROM sites WHERE simulated = 1")
+        c.execute("DELETE FROM actions WHERE simulated = 1")

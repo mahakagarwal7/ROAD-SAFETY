@@ -343,6 +343,58 @@ function orders(title, list) {
     : el("p", { class: "lead" }, "No slot has both enough vehicles and clear over-speeding yet."));
 }
 
+/* ---------- Did the van work? ---------- */
+const pct = (x) => `${round(x * 100)}%`;
+const VERDICT = {
+  clear_drop: "Speeding dropped here, more than on the rest of the road.",
+  clear_rise: "Speeding rose here.",
+  no_clear_change: "No clear change yet. It could be chance, or the whole road changed.",
+  too_early: `Too early to tell. Each side needs at least 30 vehicles, filmed at the same hours of the day.`,
+};
+
+function actionCard(a) {
+  const r = a.result, here = r.here;
+  const side = (name, s) => el("div", {}, el("small", {}, name),
+    el("strong", {}, s.share_over == null ? "No data" : `${pct(s.share_over)} over`),
+    el("span", { class: "small" }, s.vehicles ? `${s.vehicles} vehicles, 85th pct ${round(s.p85_kmh)} km/h` : ""));
+  return el("li", { class: `van ${r.verdict}` },
+    el("div", {}, el("strong", {}, `${a.road}, km ${a.km_from} to ${a.km_to}`),
+      `Van from ${when(a.started_at)}${a.note ? `. ${a.note}` : ""}`),
+    el("div", { class: "pair" }, side("Before", here.before), el("span", { "aria-hidden": "true" }, "→"), side("After", here.after)),
+    el("p", {}, el("strong", {}, VERDICT[r.verdict]),
+      r.elsewhere_change != null ? ` Rest of the road: ${r.elsewhere_change > 0 ? "+" : ""}${round(r.elsewhere_change * 100)} points.` : "",
+      r.hours.length ? ` Compared at ${r.hours.map((h) => hour(h)).join(", ")} slots only.` : ""),
+    a.simulated ? null : el("button", { class: "quiet", type: "button", onclick: async () => { await api(`/actions/${a.id}`, { method: "DELETE" }); showDistrict(); } }, "Remove"));
+}
+
+function vanForm(roads) {
+  const message = el("p", { class: "error", role: "alert" });
+  const form = el("form", { class: "van-form" },
+    el("label", {}, "Road", el("select", { name: "road", required: true }, roads.map((r) => el("option", {}, r)))),
+    el("label", {}, "Kilometre", el("input", { name: "km", type: "number", min: 0, step: 0.1, required: true })),
+    el("label", {}, "Van started", el("input", { name: "started_at", type: "datetime-local", required: true })),
+    el("label", {}, "Note", el("input", { name: "note", maxlength: 200, placeholder: "Optional" })),
+    el("button", {}, "Log the van"), message);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    try {
+      await api("/actions", { json: { road: f.get("road"), km: Number(f.get("km")), started_at: f.get("started_at"), note: f.get("note") } });
+      showDistrict();
+    } catch (error) { message.textContent = error.message; }
+  });
+  return form;
+}
+
+async function impactBlock(slots) {
+  const actions = await api("/actions");
+  const roads = [...new Set(slots.filter((r) => !r.simulated).map((r) => r.road))];
+  return el("div", { class: "block" }, el("h2", {}, "Did the van work?"),
+    el("p", { class: "small", style: "max-width:75ch" }, "Log when a van started on a stretch. Keep filming there; this compares the share of vehicles over the limit before and after, at the same hours of the day, against the rest of the road."),
+    actions.length ? el("ol", { class: "vans" }, actions.map(actionCard)) : null,
+    roads.length ? vanForm(roads) : el("p", { class: "small", style: "margin-top:8px" }, "Measure a road first, then log a van on it."));
+}
+
 async function showDistrict() {
   const d = await api("/district");
   const body = $("district-body");
@@ -389,6 +441,7 @@ async function showDistrict() {
         el("small", {}, r.enough_data ? `limit ${round(r.limit_kmh)}` : `Not enough data: ${r.vehicles} of ${d.minimum_vehicles} vehicles`)))))),
     orders("This week's deployments", d.deployments),
     d.has_simulated ? orders("Example deployments (simulated)", d.simulated_deployments) : null,
+    await impactBlock(d.slots),
   ].flat().filter(Boolean));
 
   if (!$("map").hidden) {
