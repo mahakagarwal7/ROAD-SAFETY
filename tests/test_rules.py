@@ -40,6 +40,11 @@ def test_buses_and_trucks_can_have_a_lower_limit():
     assert kinds([track(75, "truck")], limit=80) == []
 
 
+def test_tractors_get_the_heavy_limit_and_autos_the_normal_one():
+    assert kinds([track(50, "tractor")], limit=80, heavy_limit=40) == [OVERSPEED]
+    assert kinds([track(50, "auto-rickshaw")], limit=80, heavy_limit=40) == []
+
+
 def test_wrong_way():
     assert kinds([track(40)], limit=80, direction="towards") == [WRONG_WAY]
     assert kinds([track(40)], limit=80, direction="away") == []

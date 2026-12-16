@@ -93,15 +93,21 @@ def read_frames(path: Path, stride: int, fps: float) -> Iterator[tuple[float, np
         cap.release()
 
 
+def label_of(name: str) -> str:
+    """The name we show for a model class, e.g. "tuk tuk" becomes "auto-rickshaw"."""
+    return config.LABELS.get(name, name)
+
+
 class YoloDetector:
-    """YOLO11n with ByteTrack. One instance per video, so track numbers never mix."""
+    """YOLO-World (or YOLO11n) with ByteTrack. One instance per video, so track numbers never mix."""
 
     def __init__(self) -> None:
         from ultralytics import YOLO
 
         self.model = YOLO(config.MODEL)
         wanted = set(config.VEHICLES) | {"person"}
-        self.classes = [i for i, n in self.model.names.items() if n in wanted]
+        self.names = {i: label_of(n) for i, n in self.model.names.items()}
+        self.classes = [i for i, n in self.names.items() if n in wanted]
 
     def __call__(self, frame: np.ndarray) -> list[Detection]:
         boxes = self.model.track(
@@ -117,7 +123,7 @@ class YoloDetector:
         if boxes.id is None:
             return []
         return [
-            Detection(int(i), self.model.names[int(c)], float(p), tuple(map(float, b)))
+            Detection(int(i), self.names[int(c)], float(p), tuple(map(float, b)))
             for i, c, p, b in zip(boxes.id, boxes.cls, boxes.conf, boxes.xyxy)
         ]
 
