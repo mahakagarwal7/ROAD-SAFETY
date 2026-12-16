@@ -9,6 +9,7 @@ MODEL = os.getenv("ROADSENTRY_MODEL", str(DATA_DIR / "models" / "yolo11n.pt"))
 IMAGE_SIZE = int(os.getenv("ROADSENTRY_IMGSZ", "960"))
 TARGET_FPS = float(os.getenv("ROADSENTRY_TARGET_FPS", "15"))
 MIN_CONFIDENCE = float(os.getenv("ROADSENTRY_CONF", "0.25"))
+MAX_UPLOAD_MB = int(os.getenv("ROADSENTRY_MAX_UPLOAD_MB", "500"))
 
 VEHICLES = ("car", "motorcycle", "bus", "truck", "bicycle")
 HEAVY = ("bus", "truck")

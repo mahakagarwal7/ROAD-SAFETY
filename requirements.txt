@@ -1,5 +1,8 @@
 # The first line gives the smaller PyTorch build without graphics-card files.
 --extra-index-url https://download.pytorch.org/whl/cpu
+fastapi==0.168.1
+uvicorn==0.57.0
+python-multipart==0.0.34
 numpy==2.5.5
 opencv-python==5.1.0.95
 torch==2.15.0
