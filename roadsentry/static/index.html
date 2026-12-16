@@ -4,41 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoadSentry AI</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='white' stroke='%23C4122F' stroke-width='5'/></svg>">
+<meta name="description" content="Turns roadside video into speed evidence for an officer, and shows where and when to send speed vans.">
+<meta name="theme-color" content="#f7f5ef">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='white' stroke='%23e5372b' stroke-width='5'/></svg>">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="board">
-  <a class="name" href="#check">RoadSentry AI</a>
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="wipe" id="wipe" aria-hidden="true"></div>
+
+<header class="dock" id="dock">
+  <a class="brand" href="#home" aria-label="RoadSentry AI, home">
+    <span class="sign" aria-hidden="true">RS</span>
+    <span>RoadSentry<b>AI</b></span>
+  </a>
   <nav aria-label="Main">
+    <a href="#home">Home</a>
     <a href="#check">Check a video</a>
     <a href="#results">Results</a>
-    <a href="#district">Where to send vans</a>
+    <a href="#district">Send vans</a>
   </nav>
 </header>
 
-<main>
-<section id="check" hidden>
-  <h1>Measure speeds in a roadside video</h1>
-  <p class="lead">Use a camera that does not move: CCTV, a toll plaza, or a phone on a tripod.</p>
+<main id="main">
+
+<!-- ============ HOME: the story, told on a toy highway ============ -->
+<section id="home" hidden>
+  <div class="hero chapter" data-chapter="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot"></span> Road Safety Hackathon 2027 · Theme 1</p>
+      <h1 class="mega">Rural roads<br>don't need<br><em>more cameras.</em></h1>
+      <p class="lede">They need someone to read the ones already there. RoadSentry turns any still roadside video into speed evidence, and tells police where a van will save the most lives.</p>
+      <div class="cta-row">
+        <a class="btn btn-sun" href="#check" id="hero-try">Try the sample clip <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#district">See where vans go</a>
+      </div>
+    </div>
+    <ul class="facts" aria-label="Why it matters">
+      <li class="sticker tilt-l"><strong data-count="70.8" data-suffix="%">70.8%</strong><span>of India's road deaths are on rural roads</span></li>
+      <li class="sticker tilt-r"><strong data-count="70" data-prefix="~" data-suffix="%">~70%</strong><span>of crashes are linked to over-speeding</span></li>
+      <li class="sticker tilt-l sun"><strong>₹0</strong><span>new hardware. Uses CCTV, toll or phone video</span></li>
+    </ul>
+    <p class="scroll-hint" aria-hidden="true">Scroll to drive <span>↓</span></p>
+  </div>
+
+  <div class="chapter" data-chapter="film">
+    <article class="panel">
+      <span class="step">01</span>
+      <h2>Film it.</h2>
+      <p>Any camera that doesn't move: police CCTV, a toll plaza, a phone on a tripod. No radar, no poles, no wiring.</p>
+      <ul class="chips"><li>CCTV</li><li>Toll plaza</li><li>Phone on tripod</li></ul>
+    </article>
+  </div>
+
+  <div class="chapter" data-chapter="mark">
+    <article class="panel">
+      <span class="step">02</span>
+      <h2>Mark four points.</h2>
+      <p>Tape-measure a rectangle on the road once. RoadSentry turns pixels into metres, and shows the road from above so you can check the marking is right.</p>
+    </article>
+  </div>
+
+  <div class="chapter" data-chapter="speed">
+    <article class="panel">
+      <span class="step">03</span>
+      <h2>Every vehicle gets a speed, with its error.</h2>
+      <p>Cars, bikes, trucks, buses, auto-rickshaws, totos and tractors. A vehicle is flagged only when even the low end of its speed is over the limit.</p>
+      <div class="legend"><span class="pill ok">64 km/h</span><span class="pill bad">96 km/h</span><span class="muted">limit 80</span></div>
+    </article>
+  </div>
+
+  <div class="chapter" data-chapter="evidence">
+    <article class="panel">
+      <span class="step">04</span>
+      <h2>An officer decides.</h2>
+      <p>Every flag comes with a 4-second clip, a photo, and a signed-off sheet in English, Hindi and Odia. Suggestions, not challans.</p>
+      <div class="paper" aria-hidden="true">
+        <b>Speed evidence sheet</b>
+        <span>truck 2 · 93 km/h ± 5 · limit 80</span>
+        <span class="lines"></span><span class="lines short"></span>
+        <span class="stamp">Accept / Reject</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="chapter" data-chapter="vans">
+    <article class="panel">
+      <span class="step">05</span>
+      <h2>Send the van where it matters.</h2>
+      <p>Every video adds up. Each 5 km of road gets a risk score per hour, after Nilsson's power model: going a little over adds a little, going far over adds a lot.</p>
+    </article>
+  </div>
+
+  <div class="chapter" data-chapter="after">
+    <article class="panel">
+      <span class="step">06</span>
+      <h2>Check it worked.</h2>
+      <p>After the van goes out, keep filming. RoadSentry compares before and after at the same hours of the day, against the rest of the road, so police see if their action changed anything.</p>
+      <div class="ba" aria-hidden="true"><span style="--h:68%">34%</span><b>→</b><span class="good" style="--h:30%">15%</span></div>
+    </article>
+  </div>
+
+  <div class="finale">
+    <h2 class="mega small">Ready to read your road?</h2>
+    <div class="cta-row center">
+      <a class="btn btn-sun" href="#check">Check a video <span aria-hidden="true">→</span></a>
+      <a class="btn btn-ghost" href="#results">See results</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHECK A VIDEO ============ -->
+<section id="check" class="page" hidden>
+  <header class="page-head">
+    <p class="eyebrow">Step 1 of 3</p>
+    <h1>Measure speeds in a roadside video</h1>
+    <p class="lede">Use a camera that does not move: CCTV, a toll plaza, or a phone on a tripod.</p>
+  </header>
 
   <div class="start" id="start">
     <label class="drop" id="drop">
       <input type="file" id="file" accept="video/*,.mkv">
+      <span class="drop-icon" aria-hidden="true"></span>
       <strong>Choose a video</strong>
       <span>or drop it here. MP4, MOV, AVI, MKV or WebM.</span>
     </label>
-    <div>
-      <p>No footage yet?</p>
-      <button type="button" class="quiet" id="sample">Use the sample clip</button>
+    <div class="card sample-card">
+      <p class="eyebrow">No footage yet?</p>
+      <button type="button" class="btn btn-sun" id="sample">Use the sample clip</button>
       <p class="small">Downloads a 35 MB public motorway clip, already calibrated.</p>
     </div>
   </div>
   <p class="status" id="upload-status" role="status"></p>
 
   <form id="setup" hidden>
-    <div class="place-pick">
+    <div class="place-pick card">
       <label>Camera place
         <select id="site"></select>
       </label>
@@ -46,12 +148,12 @@
     </div>
 
     <div class="calibrate">
-      <div>
+      <div class="card">
         <h2>Mark the road</h2>
         <p id="mark-help">Drag the four points onto a rectangle of flat road whose sides you have measured. Lane edges work well. Speed is measured only inside it.</p>
         <div class="frame"><img id="frame" alt="First picture of the video"><svg id="overlay"></svg></div>
       </div>
-      <aside>
+      <aside class="card">
         <h2>Seen from above</h2>
         <p>Lane lines should be straight, parallel and evenly spaced. If not, move the points.</p>
         <img id="top" alt="Marked road seen from above" hidden>
@@ -60,12 +162,12 @@
       </aside>
     </div>
 
-    <fieldset id="new-place">
+    <fieldset id="new-place" class="card">
       <legend>Measurements and place</legend>
       <label>Width across the road, metres<input name="width_m" type="number" min="1" max="100" step="0.01" placeholder="As measured" required></label>
       <label>Length along the road, metres<input name="length_m" type="number" min="1" max="500" step="0.01" placeholder="As measured" required></label>
       <label>Speed limit, km/h<input name="limit_kmh" type="number" min="5" max="200" required></label>
-      <label>Bus and truck limit, km/h<input name="heavy_limit_kmh" type="number" min="5" max="200" placeholder="Same limit"></label>
+      <label>Bus, truck and tractor limit, km/h<input name="heavy_limit_kmh" type="number" min="5" max="200" placeholder="Same limit"></label>
       <label>Legal direction
         <select name="direction">
           <option value="both">Both directions</option>
@@ -79,28 +181,42 @@
       <label>Longitude<input name="lon" type="number" min="-180" max="180" step="any" placeholder="Needed for the map"></label>
     </fieldset>
 
-    <div class="go">
+    <div class="go card">
       <label>Recording started at<input id="recorded" type="datetime-local" required></label>
-      <button type="submit">Measure speeds</button>
+      <button type="submit" class="btn btn-sun">Measure speeds <span aria-hidden="true">→</span></button>
       <p class="error" id="form-error" role="alert"></p>
     </div>
   </form>
 </section>
 
-<section id="results" hidden>
+<!-- ============ RESULTS ============ -->
+<section id="results" class="page" hidden>
   <div id="job-list"></div>
   <div id="job"></div>
 </section>
 
-<section id="district" hidden>
+<!-- ============ WHERE TO SEND VANS ============ -->
+<section id="district" class="page" hidden>
   <div id="district-body"></div>
+  <div class="riskroad card" id="riskroad-box" hidden>
+    <canvas id="riskroad" aria-label="Road segments drawn in 3D. Taller and redder means more extra crash risk per hour."></canvas>
+    <div class="tip" id="riskroad-tip" hidden></div>
+    <p class="small">Drag to turn the road. Taller and redder means more extra crash risk per hour. The same numbers are in the strip and table below.</p>
+  </div>
+  <div id="district-more"></div>
   <div id="map" aria-label="Map of road segments"></div>
   <div id="district-table"></div>
 </section>
 </main>
 
-<footer>Camera estimates for enforcement planning. Not certified speed measurements. <a href="https://github.com/mahakagarwal7/ROAD-SAFETY">Source code</a> under AGPL-3.0.</footer>
+<footer class="foot">
+  <span>Camera estimates for enforcement planning. Not certified speed measurements.</span>
+  <a href="https://github.com/mahakagarwal7/ROAD-SAFETY">Source code</a> under AGPL-3.0.
+</footer>
+
 <script src="vendor/leaflet.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
 <script src="app.js" type="module"></script>
 </body>
 </html>
