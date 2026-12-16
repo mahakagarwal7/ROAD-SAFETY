@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from . import config, evidence, pipeline, sample
+from . import config, evidence, intelligence, pipeline, sample, simulate
 from .calibration import Calibration, CalibrationError
 from .db import Database, insert
 from .rules import is_over, limit_for
@@ -345,6 +345,30 @@ def job_file(job_id: int, name: str):
         raise HTTPException(404, "No such file.")
     download = name if path.suffix in {".csv", ".pdf"} else None
     return FileResponse(path, filename=download)
+
+
+@app.get("/api/district")
+def district(simulated: bool = True):
+    rows = intelligence.slots(db, simulated)
+    return {
+        "slots": rows,
+        "deployments": intelligence.deployments([r for r in rows if not r["simulated"]]),
+        "simulated_deployments": intelligence.deployments([r for r in rows if r["simulated"]]),
+        "minimum_vehicles": intelligence.MIN_VEHICLES,
+        "has_simulated": any(r["simulated"] for r in rows),
+    }
+
+
+@app.post("/api/demo/district")
+def load_demo_district():
+    simulate.load(db)
+    return {"ok": True}
+
+
+@app.delete("/api/demo/district")
+def clear_demo_district():
+    simulate.clear(db)
+    return {"ok": True}
 
 
 @app.post("/api/demo/sample")

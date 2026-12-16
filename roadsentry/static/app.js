@@ -319,10 +319,110 @@ function table(heads, rows) {
     el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c, i) => el("td", { class: num[i] ? "num" : null }, c)))))));
 }
 
+/* ---------- District ---------- */
+let map, markers;
+const hour = (h) => `${String(h % 24).padStart(2, "0")}:00`;
+const slotName = (r) => `${r.day} ${hour(r.hour_from)} to ${hour(r.hour_to)}`;
+
+// Risk runs from paint yellow to ring red; labels always repeat the number.
+function shade(value, max) {
+  if (value == null) return "background:#8b9390;color:#fff";
+  const k = max ? Math.min(1, value / max) : 0;
+  const mix = [[255, 226, 138], [226, 116, 36], [164, 14, 38]];
+  const at = k * 2, i = Math.min(1, Math.floor(at)), f = at - i;
+  const rgb = mix[i].map((c, n) => round(c + (mix[i + 1][n] - c) * f));
+  return `background:rgb(${rgb});color:${k > .62 ? "#fff" : "#26292b"}`;
+}
+
+function orders(title, list) {
+  return el("div", { class: "block" }, el("h2", {}, title), list.length
+    ? el("ol", { class: "orders" }, list.map((r) => el("li", {},
+        el("div", {}, el("strong", {}, `${r.road}, km ${r.km_from} to ${r.km_to}`), slotName(r)),
+        el("div", {}, el("strong", {}, `About ${round(r.over_per_hour)} over the limit per hour`),
+          `${round(r.share_over * 100)}% of ${r.vehicles} vehicles seen. 85th percentile ${round(r.p85_kmh)} km/h, limit ${round(r.limit_kmh)}.`))))
+    : el("p", { class: "lead" }, "No slot has both enough vehicles and clear over-speeding yet."));
+}
+
+async function showDistrict() {
+  const d = await api("/district");
+  const body = $("district-body");
+  const demo = (method) => async (e) => { e.target.disabled = true; await api("/demo/district", { method }); showDistrict(); };
+  $("district-table").replaceChildren();
+
+  if (!d.slots.length) {
+    $("map").hidden = true;
+    body.replaceChildren(el("h1", {}, "Where to send speed vans"),
+      el("p", { class: "lead" }, `Measure videos from several places and times. A road segment is ranked once it has ${d.minimum_vehicles} vehicles in a two-hour slot.`),
+      el("p", { class: "block" }, el("button", { onclick: demo("POST") }, "Show a simulated district")),
+      el("p", { class: "small", style: "margin-top:8px" }, "Invented numbers, clearly marked, so you can see how this page works."));
+    return;
+  }
+
+  const best = {};
+  for (const r of d.slots) {
+    const key = `${r.road}|${r.km_from}|${r.simulated}`;
+    if (!best[key] || (r.risk_per_hour ?? -1) > (best[key].risk_per_hour ?? -1)) best[key] = r;
+  }
+  const segments = Object.values(best);
+  // The best slot may come from a place without coordinates. Borrow them from the same segment.
+  for (const s of segments) {
+    const spot = s.lat != null ? s : d.slots.find((r) => r.lat != null && r.road === s.road && r.km_from === s.km_from && r.simulated === s.simulated);
+    s.spot = spot ? [spot.lat, spot.lon] : null;
+  }
+  const located = segments.filter((s) => s.spot);
+  $("map").hidden = !located.length;
+  const max = Math.max(...segments.map((r) => r.risk_per_hour ?? 0));
+  const roads = [...new Set(segments.map((r) => r.road))];
+
+  body.replaceChildren(...[
+    el("div", { class: "head" }, el("h1", {}, "Where to send speed vans"),
+      el("button", { class: "quiet", onclick: () => print() }, "Print weekly page")),
+    d.has_simulated ? el("div", { class: "sim", role: "note" },
+      el("span", {}, d.slots.some((r) => !r.simulated) ? "The demo corridor below is simulated. Its numbers are invented. Your measured roads are listed separately. Simulated places have a dashed outline on the map." : "Simulated data. These numbers are invented to show how the page works."),
+      el("button", { onclick: demo("DELETE") }, "Remove simulated data"))
+      : el("p", { style: "margin-top:16px" }, el("button", { class: "quiet", onclick: demo("POST") }, "Add a simulated district")),
+    roads.map((road) => el("div", { class: "road" }, el("h2", {}, road),
+      el("p", { class: "small" }, "85th-percentile speed in the worst two-hour slot of each 5 km. Darker means more extra crash risk per hour."),
+      el("div", { class: "strip", style: "margin-top:14px" }, segments.filter((r) => r.road === road).map((r) => el("div", { class: "seg" },
+        el("div", { class: "stone" }, String(r.km_from)),
+        el("div", { class: "tar", style: shade(r.risk_per_hour, max) }, r.enough_data ? `${round(r.p85_kmh)}` : "?"),
+        el("small", {}, r.enough_data ? `limit ${round(r.limit_kmh)}` : `Not enough data: ${r.vehicles} of ${d.minimum_vehicles} vehicles`)))))),
+    orders("This week's deployments", d.deployments),
+    d.has_simulated ? orders("Example deployments (simulated)", d.simulated_deployments) : null,
+  ].flat().filter(Boolean));
+
+  if (!$("map").hidden) {
+    if (!map) {
+      map = L.map("map", { scrollWheelZoom: false });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
+      markers = L.featureGroup().addTo(map);
+    }
+    markers.clearLayers();
+    for (const r of located) {
+      const colour = shade(r.risk_per_hour, max).match(/background:([^;]+)/)[1];
+      L.circleMarker(r.spot, { radius: r.enough_data ? 9 + 11 * (r.risk_per_hour / (max || 1)) : 7, color: "#26292b", weight: 2, dashArray: r.simulated ? "4 4" : null, fillColor: colour, fillOpacity: .9 })
+        .bindPopup(el("div", {}, el("strong", {}, `${r.road}, km ${r.km_from} to ${r.km_to}`), el("br"),
+          r.enough_data ? `Worst slot: ${slotName(r)}. About ${round(r.over_per_hour)} over the limit per hour.` : "Not enough data"))
+        .addTo(markers);
+    }
+    map.invalidateSize();
+    map.fitBounds(markers.getBounds(), { padding: [40, 40], maxZoom: 13 });
+  }
+
+  $("district-table").replaceChildren(...[false, true].map((simulated) => {
+    const ranked = d.slots.filter((r) => r.enough_data && r.simulated === simulated).sort((x, y) => y.risk_per_hour - x.risk_per_hour).slice(0, 20);
+    if (!ranked.length) return "";
+    return el("div", { class: "block" }, el("h2", {}, `Top ${ranked.length} slots by extra crash risk${simulated ? " (simulated)" : ""}`),
+      table(["Road", "Segment", "Slot", "#Vehicles", "#85th pct", "#Limit", "#Over per hour", "#Risk per hour"], ranked.map((r) => [
+        r.road, `km ${r.km_from} to ${r.km_to}`, slotName(r), r.vehicles, round(r.p85_kmh), round(r.limit_kmh), round(r.over_per_hour), r.risk_per_hour.toFixed(1)])),
+      el("p", { class: "small", style: "margin-top:10px;max-width:75ch" }, "Rates are the average for one camera place in the segment. Risk adds up (speed ÷ limit)⁴ − 1 for each vehicle over the limit, following Nilsson's power model for fatal crashes. It ranks places. It does not predict a number of deaths."));
+  }));
+}
+
 /* ---------- Pages ---------- */
 async function route() {
   const [page, id] = (location.hash.slice(1) || "check").split("/");
-  const known = page === "results" ? page : "check";
+  const known = ["check", "results", "district"].includes(page) ? page : "check";
   for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== known;
   for (const a of document.querySelectorAll("nav a")) {
     if (a.getAttribute("href") === `#${known}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -330,9 +430,11 @@ async function route() {
   clearTimeout(poll);
   try {
     if (known === "results") await showResults(id);
+    if (known === "district") await showDistrict();
   } catch (error) {
-    $("job").hidden = false;
-    $("job").replaceChildren(el("p", { class: "error" }, error.message));
+    const box = known === "results" ? $("job") : $("district-body");
+    box.hidden = false;
+    box.replaceChildren(el("p", { class: "error" }, error.message));
   }
 }
 addEventListener("hashchange", route);
