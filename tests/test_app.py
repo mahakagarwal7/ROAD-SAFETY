@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 
 import cv2
 import numpy as np
@@ -84,6 +85,23 @@ def measure_video(client, video):
 def run(client, video_id, site_id):
     r = client.post("/api/jobs", json={"video_id": video_id, "site_id": site_id, "recorded_at": WHEN})
     return client.get(f"/api/jobs/{r.json()['id']}").json()
+
+
+# --- page ---------------------------------------------------------------------------
+
+def test_page_and_everything_it_loads(client):
+    page = client.get("/").text
+    style = client.get("/style.css").text
+    links = re.findall(r'(?:src|href)="([\w./]+\.\w+)"', page) + re.findall(r"url\(([\w./]+)\)", style)
+    assert {"app.js", "style.css", "vendor/overpass.woff2"} <= set(links)
+    for link in links:
+        assert client.get("/" + link).status_code == 200, link
+
+
+def test_script_only_uses_parts_that_are_on_the_page(client):
+    page, script = client.get("/").text, client.get("/app.js").text
+    used = set(re.findall(r'\$\("([\w-]+)"\)', script))
+    assert used and used <= set(re.findall(r'id="([\w-]+)"', page))
 
 
 # --- normal use -----------------------------------------------------------------
