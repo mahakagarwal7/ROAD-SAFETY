@@ -18,6 +18,7 @@ In 2024, rural areas had 70.8% of India's road deaths, and over-speeding was lin
 |---|---|
 | Police officer | Upload a video, get flagged vehicles with a clip, a picture, the speed and its error |
 | SP or Collector | One printable page each week: which 5 km, which day, which two hours |
+| SP or Collector, a week later | Whether speeding dropped on the stretch where the van went, compared with the rest of the road |
 | NHAI or transport department | 85th-percentile speed against the limit, for each road segment |
 
 An officer reviews every flag. RoadSentry does not issue challans and does not read number plates.
@@ -36,6 +37,7 @@ video -> find vehicles -> follow each one -> pixels to metres -> speed -> rules 
 - **Tracking mistakes.** If a track jumps from one vehicle to another, it is cut at the jump and only the longest part is timed.
 - **Rules.** Over-speeding (with a separate bus and truck limit), wrong way, and passing within 1.5 m of a person on foot at 20 km/h or more.
 - **Ranking.** Each vehicle over the limit adds (speed ÷ limit)⁴ − 1, after Nilsson's power model of fatal crashes. A slot needs 30 vehicles before it is ranked. Measuring the same file again at the same place replaces the earlier result. Rates are the average for one camera place.
+- **Before and after.** Log when a van started on a 5 km stretch. The page compares the share of vehicles over the limit before and after, only at hours of the day filmed in both periods, and takes away the change on the rest of the same road. It says "dropped" only when the difference is unlikely to be chance (p < 0.05) and needs 30 vehicles on each side. It shows whether the place got safer, not why.
 
 | Part | File |
 |---|---|

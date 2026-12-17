@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS violations (
   at TEXT NOT NULL, video_s REAL NOT NULL,
   speed_kmh REAL, peak_kmh REAL, margin_kmh REAL, limit_kmh REAL NOT NULL, detail TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS actions (
+  id INTEGER PRIMARY KEY,
+  road TEXT NOT NULL, km_from REAL NOT NULL,  -- the 5 km stretch where police acted
+  started_at TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+  simulated INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

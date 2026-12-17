@@ -359,6 +359,53 @@ def district(simulated: bool = True):
     }
 
 
+class ActionIn(BaseModel):
+    road: str = Field(min_length=1, max_length=120)
+    km: float = Field(ge=0, le=10000)
+    started_at: datetime
+    note: str = Field("", max_length=200)
+
+    @field_validator("started_at")
+    @classmethod
+    def local_time(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=None, microsecond=0)
+
+
+@app.get("/api/actions")
+def list_actions(simulated: bool = True):
+    rows = db.rows(
+        "SELECT * FROM actions WHERE (? OR simulated = 0) ORDER BY simulated, started_at DESC, id DESC",
+        int(simulated),
+    )
+    return [
+        {
+            **a,
+            "km_to": a["km_from"] + intelligence.SEGMENT_KM,
+            "result": intelligence.compare(db, a["road"], a["km_from"], a["started_at"], bool(a["simulated"])),
+        }
+        for a in rows
+    ]
+
+
+@app.post("/api/actions")
+def create_action(body: ActionIn):
+    if not db.one("SELECT id FROM sites WHERE road = ? AND simulated = 0", body.road):
+        raise HTTPException(422, "No place on this road has been measured yet.")
+    action_id = db.insert(
+        "actions", road=body.road, km_from=intelligence.segment_of(body.km),
+        started_at=body.started_at.isoformat(), note=body.note.strip(),
+    )
+    return {"id": action_id}
+
+
+@app.delete("/api/actions/{action_id}")
+def delete_action(action_id: int):
+    need("actions", action_id)
+    with db.connect() as c:
+        c.execute("DELETE FROM actions WHERE id = ?", (action_id,))
+    return {"ok": True}
+
+
 @app.post("/api/demo/district")
 def load_demo_district():
     simulate.load(db)
