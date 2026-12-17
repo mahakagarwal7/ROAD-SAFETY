@@ -16,7 +16,10 @@ WRONG_WAY_MIN_KMH = 10.0
 NEAR_MISS_GAP_M = 1.5
 NEAR_MISS_MIN_KMH = 20.0
 PEDESTRIAN_MAX_KMH = 12.0
-HALF_WIDTH_M = {"car": 0.9, "motorcycle": 0.4, "bicycle": 0.3, "bus": 1.3, "truck": 1.3}
+HALF_WIDTH_M = {
+    "car": 0.9, "motorcycle": 0.4, "bicycle": 0.3, "bus": 1.3, "truck": 1.3,
+    "auto-rickshaw": 0.7, "tractor": 1.1,
+}
 
 
 @dataclass

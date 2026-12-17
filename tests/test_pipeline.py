@@ -162,3 +162,22 @@ def test_video_without_a_stored_length(tmp_path):
     ffmpeg("-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=2", "-c:v", "libvpx", "-live", "1", path)
     info = pipeline.video_info(path)
     assert info["duration_s"] is None and info["frames"] == 0
+
+
+def test_model_words_become_our_vehicle_names():
+    assert pipeline.label_of("tuk tuk") == "auto-rickshaw"
+    assert pipeline.label_of("electric rickshaw") == "auto-rickshaw"
+    assert pipeline.label_of("passenger bus") == "bus"
+    assert pipeline.label_of("car") == "car"
+
+
+def test_the_bundled_model_knows_indian_vehicles():
+    from pathlib import Path
+
+    from roadsentry import config
+
+    if not Path(config.MODEL).exists():
+        pytest.skip("ROADSENTRY_MODEL points to a model that is not here")
+    detector = pipeline.YoloDetector()
+    names = {detector.names[i] for i in detector.classes}
+    assert {"auto-rickshaw", "tractor", "bus", "truck", "car", "motorcycle", "person"} <= names

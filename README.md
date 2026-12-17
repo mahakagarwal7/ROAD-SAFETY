@@ -26,7 +26,7 @@ An officer reviews every flag. RoadSentry does not issue challans and does not r
 
 ```
 video -> find vehicles -> follow each one -> pixels to metres -> speed -> rules -> evidence sheet
-         (YOLO11n)        (ByteTrack)        (4 marked points)                  -> district ranking
+       (YOLO-World)       (ByteTrack)        (4 marked points)                  -> district ranking
 ```
 
 - **Calibration.** You mark a measured rectangle on the road, once for each camera. A perspective transform turns pixels into metres. The page shows the road from above, so you can check that lane lines are straight and evenly spaced.
@@ -49,7 +49,7 @@ video -> find vehicles -> follow each one -> pixels to metres -> speed -> rules 
 
 ## 4. Setup and run
 
-You need Python 3.12 to 3.14. No graphics card, API key or database is needed. The first run downloads the YOLO11n model (5 MB).
+You need Python 3.12 to 3.14. No graphics card, API key or database is needed. The vehicle finder (25 MB) comes with the repository.
 
 ```bash
 git clone https://github.com/mahakagarwal7/ROAD-SAFETY.git
@@ -62,7 +62,7 @@ python -m roadsentry.app
 
 Open http://127.0.0.1:8000 and:
 
-1. Choose **Use the sample clip**, then **Measure speeds**. Measuring takes about 40 seconds on a 12-thread laptop. The sample has no known recording time, so the app fills in a made-up one.
+1. Choose **Use the sample clip**, then **Measure speeds**. Measuring takes about 35 seconds on a 16-thread laptop. The sample has no known recording time, so the app fills in a made-up one.
 2. Choose a flagged vehicle to see its clip, then download the evidence sheet.
 3. Open **Where to send vans** and choose **Add a simulated district**.
 
@@ -80,13 +80,16 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+To use the smaller and faster YOLO11n model instead, start the app with `ROADSENTRY_MODEL=yolo11n.pt`. It downloads 5 MB on first use and has no auto-rickshaw or tractor class.
+
 There is no sign-in yet, so keep the app on your own computer or a private network. Videos and results stay in the `data` folder. You can delete a result from its page; delete an uploaded video from `data/videos`.
 
 ## 5. Data and components
 
 | Item | Use | Licence |
 |---|---|---|
-| [Ultralytics YOLO11n](https://github.com/ultralytics/ultralytics) | Finds vehicles and people | AGPL-3.0 |
+| [Ultralytics YOLO-World](https://docs.ultralytics.com/models/yolo-world/) (`yolov8s-worldv2`) | Finds vehicles and people, including auto-rickshaws and tractors | AGPL-3.0 |
+| [CLIP](https://github.com/openai/CLIP) | Only for `scripts/build_model.py`, which writes the vehicle names into the model. Not needed to run the app | MIT |
 | [ByteTrack](https://github.com/ifzhang/ByteTrack), through Ultralytics | Follows each vehicle | MIT |
 | [OpenCV](https://opencv.org), [PyTorch](https://pytorch.org), [FastAPI](https://fastapi.tiangolo.com), [ReportLab](https://www.reportlab.com), [uharfbuzz](https://github.com/harfbuzz/uharfbuzz) | Video, model, web, PDF, Indian scripts | Apache-2.0, BSD-3, MIT, BSD, Apache-2.0 |
 | [FFmpeg](https://ffmpeg.org), through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | Writes the clips | GPL, BSD-2 |
@@ -123,7 +126,7 @@ The sample clip has no true speeds. Its scale comes from the usual motorway lane
 - **Short rectangles.** A fast vehicle can cross before it is timed. The app shows the highest speed it can time, and refuses a rectangle that cannot time 1.5 times the limit.
 - **Swapped tracks.** A swap between two vehicles less than about 2 m apart can go unnoticed and give a wrong speed. Check the clip before you act on a flag.
 - **Hills and curves.** The method assumes flat, straight road inside the rectangle.
-- **Auto-rickshaws and tractors.** The model has no class for them. They may be missed or called a car or truck.
+- **Auto-rickshaws, totos and tractors.** The model looks for them by name. On 18 seconds of a public video of a rural Indian road it followed 5 auto-rickshaws; YOLO11n found none and once merged two e-rickshaws side by side into one "truck". Far ones are still missed sometimes, and a bus can be called a truck. Both get the bus and truck limit.
 - **Night and rain.** Not tested yet. We expect more missed vehicles.
 - **Heavy traffic.** Vehicles that hide each other's wheels are skipped, so counts are low.
 - **Wrong way on two-way roads.** Works only when the rectangle covers a single direction.
