@@ -2,7 +2,9 @@
 
 Turns video from a fixed roadside camera into speed evidence for an officer, and into a ranked list of where and when to send speed vans.
 
-![Results page](docs/results.png)
+![Home page: a clay Indian highway with a roadside camera timing each vehicle](docs/screens/1-home.png)
+
+More screens: [measuring](docs/screens/5-measuring.png), [results](docs/screens/6-results.png), [where to send vans](docs/screens/7-send-vans.png), [did the van work](docs/screens/8-did-the-van-work.png), [phone](docs/screens/9-phone-home.png).
 
 ## 1. Theme and problem
 
@@ -47,7 +49,8 @@ video -> find vehicles -> follow each one -> pixels to metres -> speed -> rules 
 | Video processing | `roadsentry/pipeline.py` |
 | District ranking | `roadsentry/intelligence.py` |
 | Evidence sheet | `roadsentry/evidence.py` |
-| Web app | `roadsentry/app.py`, `roadsentry/static/` |
+| Web app | `roadsentry/app.py`, `roadsentry/static/` (`app.js` routes between pages, `js/` holds one file per page) |
+| 3D scenes | `roadsentry/static/js/scene/` (home page highway, 3D road on the vans page) |
 
 ## 4. Setup and run
 
@@ -64,9 +67,11 @@ python -m roadsentry.app
 
 Open http://127.0.0.1:8000 and:
 
-1. Choose **Use the sample clip**, then **Measure speeds**. Measuring takes about 35 seconds on a 16-thread laptop. The sample has no known recording time, so the app fills in a made-up one.
+1. Press **Try the sample clip**, then **Measure speeds**. Measuring takes about 35 seconds on a 16-thread laptop. The sample has no known recording time, so the app fills in a made-up one.
 2. Choose a flagged vehicle to see its clip, then download the evidence sheet.
-3. Open **Where to send vans** and choose **Add a simulated district**.
+3. Open **Send vans** and choose **Show a simulated district**. Scroll down to **Did the van work?** for the before and after comparison.
+
+The home page tells the story on a 3D road. It needs WebGL 2; without it the page shows the text only. With reduced motion turned on in the system settings, nothing moves.
 
 With Docker:
 
@@ -96,6 +101,8 @@ There is no sign-in yet, so keep the app on your own computer or a private netwo
 | [OpenCV](https://opencv.org), [PyTorch](https://pytorch.org), [FastAPI](https://fastapi.tiangolo.com), [ReportLab](https://www.reportlab.com), [uharfbuzz](https://github.com/harfbuzz/uharfbuzz) | Video, model, web, PDF, Indian scripts | Apache-2.0, BSD-3, MIT, BSD, Apache-2.0 |
 | [FFmpeg](https://ffmpeg.org), through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | Writes the clips | GPL, BSD-2 |
 | [Leaflet](https://leafletjs.com) and [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map | BSD-2, ODbL |
+| [three.js](https://threejs.org) 0.187 | 3D road on the home and vans pages | MIT |
+| [GSAP](https://gsap.com) 3.15 with ScrollTrigger | Page and scroll animation | [GSAP standard no-charge licence](https://gsap.com/standard-license) |
 | [Overpass](https://github.com/RedHatOfficial/Overpass) | Typeface | OFL-1.1 |
 | [Noto Sans Devanagari and Oriya](https://github.com/notofonts) | Hindi and Odia on the evidence sheet | OFL-1.1 |
 | [`vehicles.mp4` from Roboflow](https://supervision.roboflow.com/assets/) | Sample clip, downloaded when asked and not stored here | No licence stated that we could find |

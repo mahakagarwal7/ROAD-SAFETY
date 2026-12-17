@@ -89,18 +89,43 @@ def run(client, video_id, site_id):
 
 # --- page ---------------------------------------------------------------------------
 
+def scripts(client) -> dict[str, str]:
+    """app.js and every module it imports, directly or later on demand."""
+    found, todo = {}, ["app.js"]
+    while todo:
+        path = todo.pop()
+        if path in found:
+            continue
+        got = client.get("/" + path)
+        assert got.status_code == 200, path
+        found[path] = got.text
+        folder = path.rsplit("/", 1)[0] + "/" if "/" in path else ""
+        for link in re.findall(r"""(?:from|import\()\s*["'](\.{1,2}/[\w./-]+)["']""", got.text):
+            parts = (folder + link).split("/")
+            out = []
+            for part in parts:
+                if part == "..":
+                    out.pop()
+                elif part not in (".", ""):
+                    out.append(part)
+            todo.append("/".join(out))
+    return found
+
+
 def test_page_and_everything_it_loads(client):
     page = client.get("/").text
     style = client.get("/style.css").text
     links = re.findall(r'(?:src|href)="([\w./]+\.\w+)"', page) + re.findall(r"url\(([\w./]+)\)", style)
-    assert {"app.js", "style.css", "vendor/overpass.woff2"} <= set(links)
+    assert {"app.js", "style.css", "vendor/overpass.woff2", "vendor/gsap.min.js"} <= set(links)
     for link in links:
         assert client.get("/" + link).status_code == 200, link
+    assert {"js/scene/world.js", "js/scene/riskroad.js", "vendor/three.min.js"} <= set(scripts(client))
 
 
 def test_script_only_uses_parts_that_are_on_the_page(client):
-    page, script = client.get("/").text, client.get("/app.js").text
-    used = set(re.findall(r'\$\("([\w-]+)"\)', script))
+    page = client.get("/").text
+    code = "\n".join(scripts(client).values())
+    used = set(re.findall(r'\$\("([\w-]+)"\)', code))
     assert used and used <= set(re.findall(r'id="([\w-]+)"', page))
 
 
