@@ -90,11 +90,16 @@ def find_violations(
         )
         if is_over(s, v_limit):
             over = s.speed_kmh - v_limit
+            detail = f"{over:.0f} km/h above the {v_limit:.0f} km/h limit"
+            if v_limit < limit and not is_over(s, limit):
+                # Only the lower heavy-vehicle limit makes this a violation. A wrong
+                # vehicle name would make it a false alert, so an officer checks.
+                detail += f". Within the {limit:.0f} km/h car limit: check it is a {v.label}"
             found.append(
                 Violation(
                     kind=OVERSPEED,
                     time_s=float(s.times[int(s.window_kmh.argmax())]),
-                    detail=f"{over:.0f} km/h above the {v_limit:.0f} km/h limit",
+                    detail=detail,
                     **base,
                 )
             )

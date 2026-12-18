@@ -29,8 +29,11 @@ An officer reviews every flag. RoadSentry does not issue challans and does not r
 
 ```
 video -> find vehicles -> follow each one -> pixels to metres -> speed -> rules -> evidence sheet
-       (YOLO-World)       (ByteTrack)        (4 marked points)                  -> district ranking
+  (IISc YOLO11-S +        (ByteTrack)        (4 marked points)                  -> district ranking
+   YOLO-World)
 ```
+
+- **Finding vehicles.** Two models look at every frame. A YOLO11-S that IISc trained on Bengaluru traffic-camera footage ([UVH-26](https://huggingface.co/iisc-aim/UVH-26)) finds cars, autos, two-wheelers, buses, trucks and bicycles. YOLO-World finds people on foot and tractors, which that model has no class for. A tractor box on top of a vehicle renames it, so nothing is counted twice.
 
 - **Calibration.** You mark a measured rectangle on the road, once for each camera. A perspective transform turns pixels into metres. The page shows the road from above, so you can check that lane lines are straight and evenly spaced.
 - **Speed.** A straight-line fit over each one-second window, then the median. It uses the video's own frame times, because phones change their frame rate.
@@ -87,7 +90,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-To use the smaller and faster YOLO11n model instead, start the app with `ROADSENTRY_MODEL=yolo11n.pt`. It downloads 5 MB on first use and has no auto-rickshaw or tractor class.
+Running two models makes measuring about 1.5 times slower. To use YOLO-World alone, start the app with `ROADSENTRY_VEHICLE_MODEL=none`. For the smallest model, also set `ROADSENTRY_MODEL=yolo11n.pt`: it downloads 5 MB on first use and has no auto-rickshaw or tractor class.
 
 There is no sign-in yet, so keep the app on your own computer or a private network. Videos and results stay in the `data` folder. You can delete a result from its page; delete an uploaded video from `data/videos`.
 
@@ -95,7 +98,9 @@ There is no sign-in yet, so keep the app on your own computer or a private netwo
 
 | Item | Use | Licence |
 |---|---|---|
-| [Ultralytics YOLO-World](https://docs.ultralytics.com/models/yolo-world/) (`yolov8s-worldv2`) | Finds vehicles and people, including auto-rickshaws and tractors | AGPL-3.0 |
+| [UVH-26 YOLO11-S](https://huggingface.co/iisc-aim/UVH-26) by AIM@IISc (`roadsentry/models/uvh26-yolo11s.pt`, unchanged) | Finds vehicles, including auto-rickshaws | Apache-2.0 (Ultralytics YOLO itself is AGPL-3.0) |
+| [UVH-26 dataset](https://huggingface.co/datasets/iisc-aim/UVH-26) (Sharma et al., [arXiv 2511.02563](https://arxiv.org/abs/2511.02563)) | 120 validation images used by `scripts/check_labels.py` to choose the model. Downloaded when asked, not stored here | CC BY 4.0 |
+| [Ultralytics YOLO-World](https://docs.ultralytics.com/models/yolo-world/) (`yolov8s-worldv2`) | Finds people on foot and tractors | AGPL-3.0 |
 | [CLIP](https://github.com/openai/CLIP) | Only for `scripts/build_model.py`, which writes the vehicle names into the model. Not needed to run the app | MIT |
 | [ByteTrack](https://github.com/ifzhang/ByteTrack), through Ultralytics | Follows each vehicle | MIT |
 | [OpenCV](https://opencv.org), [PyTorch](https://pytorch.org), [FastAPI](https://fastapi.tiangolo.com), [ReportLab](https://www.reportlab.com), [uharfbuzz](https://github.com/harfbuzz/uharfbuzz) | Video, model, web, PDF, Indian scripts | Apache-2.0, BSD-3, MIT, BSD, Apache-2.0 |
@@ -123,6 +128,18 @@ This repository is under AGPL-3.0, because it uses Ultralytics YOLO.
 | Sample clip: lane marks not used in the calibration | Within 1.6 m of their expected place, over 108 m and 144 m |
 | Sample clip: two trucks | 92 and 93 km/h, believable for trucks limited to about 90 km/h |
 
+**Naming Indian vehicles.** 120 Bengaluru traffic-camera images from the UVH-26 validation set, with each vehicle boxed by people. A vehicle counts as named right when a box of the right type covers it (overlap 0.5 or more). Run `python -m scripts.check_labels` to repeat it.
+
+| Vehicles in the images | YOLO-World alone (before) | With the IISc model (now) |
+|---|---|---|
+| 442 auto-rickshaws | 20% | 85% |
+| 372 cars | 78% | 89% |
+| 144 trucks | 55% | 77% |
+| 61 buses | 10% | 64% |
+| 867 two-wheelers | 32% | 86% |
+
+The IISc model was trained on other images from the same cameras, so these numbers favour it. On public videos of Mumbai roads seen from above, it named most black-and-yellow autos right, where YOLO-World alone called them cars. On a rural road video it found 7 e-rickshaws where YOLO-World found 6, but called 2 others trucks. On the sample clip both give the same flags, with speeds within 3 km/h.
+
 The sample clip has no true speeds. Its scale comes from the usual motorway lane-mark spacing (6 m line, 12 m gap), which we assumed and did not measure. Use it to see the product work, not as proof of accuracy.
 
 <!-- Paste the table from `python -m scripts.evaluate drives.csv` here. -->
@@ -135,7 +152,7 @@ The sample clip has no true speeds. Its scale comes from the usual motorway lane
 - **Short rectangles.** A fast vehicle can cross before it is timed. The app shows the highest speed it can time, and refuses a rectangle that cannot time 1.5 times the limit.
 - **Swapped tracks.** A swap between two vehicles less than about 2 m apart can go unnoticed and give a wrong speed. Check the clip before you act on a flag.
 - **Hills and curves.** The method assumes flat, straight road inside the rectangle.
-- **Auto-rickshaws, totos and tractors.** The model looks for them by name. On 18 seconds of a public video of a rural Indian road it followed 5 auto-rickshaws; YOLO11n found none and once merged two e-rickshaws side by side into one "truck". Far ones are still missed sometimes, and a bus can be called a truck. Both get the bus and truck limit.
+- **Wrong vehicle type.** About 1 in 7 autos is still missed or misnamed, some e-rickshaws and goods carts are called trucks, and far tractors are missed. A vehicle called a truck gets the bus and truck limit. When only that lower limit makes it a violation, the evidence says so and asks the officer to check the vehicle type.
 - **Night and rain.** Not tested yet. We expect more missed vehicles.
 - **Heavy traffic.** Vehicles that hide each other's wheels are skipped, so counts are low.
 - **Wrong way on two-way roads.** Works only when the rectangle covers a single direction.
