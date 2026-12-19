@@ -94,18 +94,59 @@ def read_frames(path: Path, stride: int, fps: float) -> Iterator[tuple[float, np
 
 
 def label_of(name: str) -> str:
-    """The name we show for a model class, e.g. "tuk tuk" becomes "auto-rickshaw"."""
+    """The name we show for a model class, e.g. "tuk tuk" or "Three-wheeler" becomes "auto-rickshaw"."""
+    name = name.lower()
     return config.LABELS.get(name, name)
 
 
-class YoloDetector:
-    """YOLO-World (or YOLO11n) with ByteTrack. One instance per video, so track numbers never mix."""
+def overlap(a, b) -> float:
+    """Intersection over union of two (x1, y1, x2, y2) boxes."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    both = w * h
+    return both / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both)
 
-    def __init__(self) -> None:
+
+# Track numbers from the second model start here, so they never clash with the first.
+HELPER_IDS = 1_000_000
+
+
+def combine(vehicles: list[Detection], helpers: list[Detection]) -> list[Detection]:
+    """Join the vehicle model's boxes with the helper's people and tractors.
+
+    A tractor the helper sees on top of a vehicle box renames that vehicle, so it is
+    not counted twice. The vehicle model's "others" class is dropped unless it is a tractor.
+    The vehicle model has no person class, so it can call someone near the camera a
+    truck: a box that is almost the same as a person's is dropped. Two-wheeler boxes
+    include the rider, so they are kept.
+    """
+    tractors = [h for h in helpers if h.label == "tractor"]
+    people = [h.box for h in helpers if h.label == "person"]
+    out, used = [], set()
+    for v in vehicles:
+        if v.label not in config.TWO_WHEELERS and any(overlap(v.box, p) >= 0.6 for p in people):
+            continue
+        best = max(tractors, key=lambda t: overlap(v.box, t.box), default=None)
+        if best is not None and overlap(v.box, best.box) >= 0.3:
+            used.add(id(best))
+            out.append(Detection(v.track_id, "tractor", v.confidence, v.box))
+        elif v.label in config.VEHICLES:
+            out.append(v)
+    for h in helpers:
+        if h.label == "person" or (h.label == "tractor" and id(h) not in used):
+            out.append(Detection(h.track_id + HELPER_IDS, h.label, h.confidence, h.box))
+    return out
+
+
+class YoloModel:
+    """One Ultralytics model with ByteTrack, keeping only the classes we name."""
+
+    def __init__(self, path: str, wanted: set[str]) -> None:
         from ultralytics import YOLO
 
-        self.model = YOLO(config.MODEL)
-        wanted = set(config.VEHICLES) | {"person"}
+        self.model = YOLO(path)
         self.names = {i: label_of(n) for i, n in self.model.names.items()}
         self.classes = [i for i, n in self.names.items() if n in wanted]
 
@@ -126,6 +167,34 @@ class YoloDetector:
             Detection(int(i), self.names[int(c)], float(p), tuple(map(float, b)))
             for i, c, p, b in zip(boxes.id, boxes.cls, boxes.conf, boxes.xyxy)
         ]
+
+
+class YoloDetector:
+    """Finds and follows vehicles and people. One instance per video, so track numbers never mix.
+
+    By default two models run on each frame: IISc's UVH-26 YOLO11-S for vehicles, and
+    YOLO-World for people on foot and tractors. With the vehicle model set to "none",
+    MODEL finds everything alone.
+    """
+
+    def __init__(self) -> None:
+        everything = set(config.VEHICLES) | {"person"}
+        if config.VEHICLE_MODEL.lower() in ("", "none"):
+            self.vehicles, self.helper = None, YoloModel(config.MODEL, everything)
+        else:
+            self.vehicles = YoloModel(config.VEHICLE_MODEL, everything | {"others"})
+            self.helper = YoloModel(config.MODEL, {"person", "tractor"})
+
+    @property
+    def labels(self) -> set[str]:
+        """Every name this detector can give."""
+        found = {m.names[i] for m in (self.vehicles, self.helper) if m for i in m.classes}
+        return found - {"others"}
+
+    def __call__(self, frame: np.ndarray) -> list[Detection]:
+        if self.vehicles is None:
+            return self.helper(frame)
+        return combine(self.vehicles(frame), self.helper(frame))
 
 
 def wheels_hidden(box, others) -> bool:

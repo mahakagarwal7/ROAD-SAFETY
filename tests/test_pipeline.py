@@ -171,13 +171,51 @@ def test_model_words_become_our_vehicle_names():
     assert pipeline.label_of("car") == "car"
 
 
-def test_the_bundled_model_knows_indian_vehicles():
+@pytest.mark.parametrize("name, ours", [
+    ("Three-wheeler", "auto-rickshaw"), ("Two-wheeler", "motorcycle"), ("Hatchback", "car"), ("SUV", "car"),
+    ("Tempo-traveller", "car"), ("Mini-bus", "bus"), ("Bus", "bus"), ("LCV", "truck"), ("Truck", "truck"),
+    ("Bicycle", "bicycle"),
+])
+def test_indian_camera_classes_become_our_vehicle_names(name, ours):
+    assert pipeline.label_of(name) == ours
+
+
+def seen(track_id, label, box):
+    return pipeline.Detection(track_id, label, 0.9, box)
+
+
+def test_a_tractor_seen_by_the_helper_renames_the_vehicle_instead_of_doubling_it():
+    out = pipeline.combine([seen(3, "truck", (100, 100, 200, 180))], [seen(1, "tractor", (105, 98, 198, 182))])
+    assert [(d.track_id, d.label) for d in out] == [(3, "tractor")]
+
+
+def test_people_and_lone_tractors_come_from_the_helper_with_their_own_numbers():
+    out = pipeline.combine(
+        [seen(1, "car", (0, 0, 50, 40)), seen(2, "others", (300, 300, 340, 330))],
+        [seen(1, "person", (60, 0, 70, 30)), seen(2, "tractor", (500, 500, 600, 580))],
+    )
+    assert [(d.track_id, d.label) for d in out] == [
+        (1, "car"), (1 + pipeline.HELPER_IDS, "person"), (2 + pipeline.HELPER_IDS, "tractor"),
+    ]
+
+
+def test_a_person_the_vehicle_model_took_for_a_truck_is_not_a_vehicle():
+    person = (100, 100, 160, 300)
+    out = pipeline.combine(
+        [seen(1, "truck", (98, 102, 162, 298)), seen(2, "motorcycle", (95, 120, 165, 310))],
+        [seen(7, "person", person)],
+    )
+    assert [(d.track_id, d.label) for d in out] == [(2, "motorcycle"), (7 + pipeline.HELPER_IDS, "person")]
+
+
+def test_the_bundled_models_know_indian_vehicles():
     from pathlib import Path
 
     from roadsentry import config
 
-    if not Path(config.MODEL).exists():
-        pytest.skip("ROADSENTRY_MODEL points to a model that is not here")
+    for path in (config.MODEL, config.VEHICLE_MODEL):
+        if not Path(path).exists():
+            pytest.skip(f"{path} is not here")
     detector = pipeline.YoloDetector()
-    names = {detector.names[i] for i in detector.classes}
-    assert {"auto-rickshaw", "tractor", "bus", "truck", "car", "motorcycle", "person"} <= names
+    assert {"auto-rickshaw", "tractor", "bus", "truck", "car", "motorcycle", "bicycle", "person"} <= detector.labels
+    assert "person" in detector.helper.names.values()

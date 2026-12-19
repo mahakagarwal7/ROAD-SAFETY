@@ -40,6 +40,13 @@ def test_buses_and_trucks_can_have_a_lower_limit():
     assert kinds([track(75, "truck")], limit=80) == []
 
 
+def test_a_flag_only_under_the_heavy_limit_asks_to_check_the_vehicle():
+    flag, = find_violations([track(75, "truck")], limit=80, heavy_limit=60)
+    assert flag.detail == "15 km/h above the 60 km/h limit. Within the 80 km/h car limit: check it is a truck"
+    flag, = find_violations([track(95, "truck")], limit=80, heavy_limit=60)
+    assert flag.detail == "35 km/h above the 60 km/h limit"
+
+
 def test_tractors_get_the_heavy_limit_and_autos_the_normal_one():
     assert kinds([track(50, "tractor")], limit=80, heavy_limit=40) == [OVERSPEED]
     assert kinds([track(50, "auto-rickshaw")], limit=80, heavy_limit=40) == []
