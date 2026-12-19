@@ -168,10 +168,11 @@ Speeds are estimates for planning and officer review. Challans need a certified 
 ## 7. Demo and pitch links
 
 - Demo video: to be added ([script](docs/demo-video-script.md))
-- Pitch deck: to be added
+- Pitch deck: [docs/RoadSentry_AI_Deck.pdf](docs/RoadSentry_AI_Deck.pdf) (10 slides)
 
 ## 8. Team
 
 | Name | Role | Built |
 |---|---|---|
-| To be added | | |
+| Mahak Agarwal | Computer vision and back end | Road calibration, speed measurement and error, vehicle tracking, rules, PDF and CSV evidence sheets, the server, the first web page, district ranking, accuracy check, Docker |
+| Abhinav Singh | Detection and front end | Indian vehicle detection (autos, e-rickshaws, tractors), the before/after van check, the 3D web app redesign |
