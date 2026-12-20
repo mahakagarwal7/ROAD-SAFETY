@@ -167,7 +167,7 @@ Speeds are estimates for planning and officer review. Challans need a certified 
 
 ## 7. Demo and pitch links
 
-- Demo video: to be added ([script](docs/demo-video-script.md))
+- Demo video: [watch on Google Drive](https://drive.google.com/file/d/1-DwFBhUgiB4bDsz5rXUiX_zDpnxqV2_C/view?usp=sharing) (1 min 55 s, the real app working on the sample clip, [script](docs/demo-video-script.md))
 - Pitch deck: [docs/RoadSentry_AI_Deck.pdf](docs/RoadSentry_AI_Deck.pdf) (10 slides)
 
 ## 8. Team
